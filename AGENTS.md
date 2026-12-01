@@ -21,3 +21,4 @@
 - Use the shared attachment URL hook for messages and the gallery so private storage access and local decryption follow the same path.
 - Load social feeds with owner-keyed query options in authenticated route loaders; keep media private with short-lived URLs bounded by status expiration so contact access and expiry use the database rules.
 - Resolve phone mentions against chat contacts before saving text, and keep validated user references separately so publications show names without exposing phone identifiers.
+- Paginate message history below the Data API row cap with deterministic newest-first ordering, then render chronologically; long conversations must retain recent messages, replies and gallery history.

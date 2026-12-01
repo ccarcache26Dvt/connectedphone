@@ -20,41 +20,55 @@ export async function fetchConversations(me: string): Promise<ConversationItem[]
   if (error) throw error;
   if (!convs.length) return [];
   const otherIds = convs.map((c) => (c.user_a === me ? c.user_b : c.user_a));
-  const [{ data: profiles, error: profileError }, { data: msgs, error: messageError }] =
+  const [{ data: profiles, error: profileError }, summaries] =
     await Promise.all([
       supabase.from("profiles").select("*").in("id", otherIds),
-      supabase
-        .from("messages")
-        .select("*")
-        .in(
-          "conversation_id",
-          convs.map((c) => c.id),
-        )
-        .order("created_at", { ascending: false })
-        .limit(500),
+      Promise.all(convs.map(async (conv) => {
+        const [latest, unread] = await Promise.all([
+          supabase.from("messages").select("*").eq("conversation_id", conv.id)
+            .order("created_at", { ascending: false }).order("id", { ascending: false })
+            .limit(1).maybeSingle(),
+          supabase.from("messages").select("id", { count: "exact", head: true })
+            .eq("conversation_id", conv.id).neq("sender_id", me).is("read_at", null),
+        ]);
+        if (latest.error) throw latest.error;
+        if (unread.error) throw unread.error;
+        return { id: conv.id, last: latest.data, unread: unread.count ?? 0 };
+      })),
     ]);
   if (profileError) throw profileError;
-  if (messageError) throw messageError;
   return convs.map((conv) => {
     const otherId = conv.user_a === me ? conv.user_b : conv.user_a;
-    const own = (msgs ?? []).filter((m) => m.conversation_id === conv.id);
+    const summary = summaries.find((item) => item.id === conv.id);
     return {
       conv,
       other: profiles?.find((p) => p.id === otherId) ?? null,
-      last: own[0] ?? null,
-      unread: own.filter((m) => m.sender_id !== me && !m.read_at).length,
+      last: summary?.last ?? null,
+      unread: summary?.unread ?? 0,
     };
   });
 }
 
 export async function fetchMessages(convId: string): Promise<Message[]> {
-  const { data, error } = await supabase
-    .from("messages")
-    .select("*")
-    .eq("conversation_id", convId)
-    .order("created_at", { ascending: true });
-  if (error) throw error;
-  return data;
+  // Page below the Data API cap; newest first so a concurrent insert cannot
+  // leave the newest messages beyond the first page of an old history.
+  const pageSize = 500;
+  const messages = new Map<string, Message>();
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("messages")
+      .select("*")
+      .eq("conversation_id", convId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    for (const message of data) messages.set(message.id, message);
+    if (data.length < pageSize) break;
+  }
+  return [...messages.values()].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+  );
 }
 
 export async function openConversationWith(me: string, phone: string): Promise<string> {
