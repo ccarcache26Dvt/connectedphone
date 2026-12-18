@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { contactName, conversationPhotos, findReplyTarget, type DisplayMessage } from "./chat-features";
 import type { Profile } from "./chat-data";
 
-const profile: Profile = { id: "contact", phone: "50588881234", display_name: "Ana", public_key: null, last_seen: "2026-11-20T14:00:00Z", created_at: "2026-11-20T14:00:00Z" };
+const profile: Profile = { id: "contact", phone: "50588881234", display_name: "Ana", public_key: null, last_seen: "2026-11-20T14:00:00Z", created_at: "2026-11-20T14:00:00Z", avatar_path: null, description: "" };
 const base: DisplayMessage = {
   id: "original", conversation_id: "chat-one", sender_id: "contact", body: "Llegué bien",
   created_at: "2026-11-20T14:00:00Z", read_at: null, attachment_path: null, attachment_type: null,

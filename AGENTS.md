@@ -22,3 +22,6 @@
 - Load social feeds with owner-keyed query options in authenticated route loaders; keep media private with short-lived URLs bounded by status expiration so contact access and expiry use the database rules.
 - Resolve phone mentions against chat contacts before saving text, and keep validated user references separately so publications show names without exposing phone identifiers.
 - Paginate message history below the Data API row cap with deterministic newest-first ordering, then render chronologically; long conversations must retain recent messages, replies and gallery history.
+- Keep publication reactions unique per user and comments owner-managed, with access inherited through the publication's RLS and expiration, so interactions never reveal hidden content.
+- Read video metadata before uploading and persist its duration with database validation, so both social surfaces enforce their own duration limit.
+- Keep profile photos in private storage and descriptions on profiles, using the existing contact-scoped profile access so personal details are not made public.

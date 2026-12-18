@@ -38,6 +38,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ContactNicknameDialog } from "@/components/contact-nickname-dialog";
 import { ChatPhotoGallery } from "@/components/chat-photo-gallery";
 import { MessageReference } from "@/components/message-reference";
+import { ProfilePhoto } from "@/components/profile-photo";
 import { ConnectedNavigation } from "@/components/connected-navigation";
 import { useAttachmentUrl } from "@/hooks/use-attachment-url";
 import { fetchContactNicknames } from "@/lib/contact-nicknames";
@@ -46,7 +47,6 @@ import {
   fetchConversations,
   fetchMessages,
   openConversationWith,
-  initials,
   type ConversationItem,
   type Message,
   type Profile,
@@ -290,7 +290,7 @@ function ChatsPage() {
       >
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 px-3 py-4 sm:px-4">
           <div className="min-w-0 flex items-center gap-3">
-            <Avatar name={myProfile?.display_name ?? ""} />
+            <Avatar name={myProfile?.display_name ?? ""} path={myProfile?.avatar_path ?? null} />
             <div className="min-w-0 leading-tight">
               <div className="truncate font-display text-lg font-semibold">Connected</div>
               <div className="truncate text-sm">{myProfile?.display_name}</div>
@@ -420,23 +420,18 @@ function ChatsPage() {
 
 function Avatar({
   name,
+  path,
   online,
   size = "md",
 }: {
   name: string;
+  path?: string | null;
   online?: boolean;
   size?: "md" | "sm";
 }) {
   return (
     <div className="relative shrink-0">
-      <div
-        className={cn(
-          "grid place-items-center rounded-full bg-secondary font-semibold text-secondary-foreground",
-          size === "md" ? "h-11 w-11" : "h-9 w-9 text-sm",
-        )}
-      >
-        {initials(name) || "?"}
-      </div>
+      <ProfilePhoto name={name} path={path ?? null} className={size === "sm" ? "h-9 w-9 text-sm" : "h-11 w-11"} />
       {online && (
         <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-panel bg-online" />
       )}
@@ -477,7 +472,7 @@ function ConvRow({
         active && "bg-accent",
       )}
     >
-      <Avatar name={name} online={online} />
+      <Avatar name={name} path={item.other?.avatar_path ?? null} online={online} />
       <div className="min-w-0 flex-1">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2">
           <span className="truncate font-semibold">{name}</span>
@@ -1006,9 +1001,10 @@ function ChatPanel({
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <Avatar name={name} online={online} size="sm" />
+        <Avatar name={name} path={other?.avatar_path ?? null} online={online} size="sm" />
         <div className="min-w-0 leading-tight">
           <div className="truncate font-semibold" title={name}>{name}</div>
+          {other?.description && <div className="max-w-48 truncate text-xs text-muted-foreground" title={other.description}>{other.description}</div>}
           <div
             className={cn("truncate text-xs", typing || online ? "text-online" : "text-muted-foreground")}
           >
