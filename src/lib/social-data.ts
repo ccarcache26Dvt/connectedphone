@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchConversations } from "@/lib/chat-data";
 import { fetchContactNicknames } from "@/lib/contact-nicknames";
-import { isActivePublication, validatePublication, type Mention, type PublicationKind } from "@/lib/social-features";
+import { isActivePublication, readVideoDuration, validateVideoDuration, validatePublication, type Mention, type PublicationKind } from "@/lib/social-features";
 
 export function socialFeedOptions(me: string, kind: PublicationKind) {
   return queryOptions({
@@ -25,13 +25,15 @@ export function socialFeedOptions(me: string, kind: PublicationKind) {
 
 export async function createPublication(me: string, kind: PublicationKind, caption: string, dedication: string, mentions: Mention[], file: File | null) {
   validatePublication(kind, caption, dedication, file);
+  const duration = file?.type.startsWith("video/") ? await readVideoDuration(file) : null;
+  if (duration !== null) validateVideoDuration(kind, duration);
   let path: string | null = null;
   if (file) {
     path = `${me}/${crypto.randomUUID()}`;
     const { error } = await supabase.storage.from("social-media").upload(path, file, { contentType: file.type, upsert: false });
     if (error) throw error;
   }
-  const { data, error } = await supabase.from("social_publications").insert({ author_id: me, kind, caption: caption.trim(), dedication: dedication.trim(), mentions, media_path: path, media_type: file?.type ?? null }).select("*").single();
+  const { data, error } = await supabase.from("social_publications").insert({ author_id: me, kind, caption: caption.trim(), dedication: dedication.trim(), mentions, media_path: path, media_type: file?.type ?? null, video_duration_seconds: duration }).select("*").single();
   if (error) {
     if (path) await supabase.storage.from("social-media").remove([path]);
     throw error;

@@ -6,6 +6,42 @@ export type PublicationKind = "status" | "post";
 export type Mention = { id: string; name: string };
 export const SOCIAL_MEDIA_LIMIT = 50 * 1024 * 1024;
 
+export const REACTIONS = [
+  { id: "like", emoji: "👍", label: "Me gusta" },
+  { id: "funny", emoji: "😂", label: "Me divierte" },
+  { id: "love", emoji: "❤️", label: "Me encanta" },
+  { id: "sad", emoji: "😢", label: "Me entristece" },
+  { id: "excited", emoji: "🤩", label: "Me emociona" },
+  { id: "scared", emoji: "😨", label: "Me asusta" },
+  { id: "angry", emoji: "😡", label: "Me enoja" },
+  { id: "dislike", emoji: "🤢", label: "Me desagrada" },
+] as const;
+
+export function validateVideoDuration(kind: PublicationKind, seconds: number): void {
+  const limit = kind === "status" ? 60 : 105;
+  if (!Number.isFinite(seconds) || seconds <= 0) throw new Error("No se pudo leer la duración del video.");
+  if (seconds > limit) throw new Error(kind === "status" ? "El estado admite videos de hasta 1 minuto." : "La publicación admite videos de hasta 1 minuto y 45 segundos.");
+}
+
+export function readVideoDuration(file: File): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    const finish = (error?: Error) => {
+      clearTimeout(timer);
+      video.removeAttribute("src");
+      video.load();
+      URL.revokeObjectURL(url);
+      if (error) reject(error);
+    };
+    const timer = window.setTimeout(() => finish(new Error("No se pudo leer la duración del video.")), 15000);
+    video.preload = "metadata";
+    video.onloadedmetadata = () => { const duration = video.duration; video.onloadedmetadata = null; video.onerror = null; finish(); resolve(duration); };
+    video.onerror = () => { video.onerror = null; finish(new Error("No se pudo abrir este video.")); };
+    video.src = url;
+  });
+}
+
 export function mentionName(name: string): string {
   const clean = name.trim();
   return !clean || /^[\d+() .-]+$/.test(clean) ? "Usuario" : clean;

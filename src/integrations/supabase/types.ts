@@ -20,6 +20,7 @@ export type Database = {
           nickname: string
           owner_id: string
         }
+        ComputedFields: never
         Insert: {
           contact_id: string
           nickname: string
@@ -48,6 +49,7 @@ export type Database = {
           user_a: string
           user_b: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -78,6 +80,7 @@ export type Database = {
           reply_to_message_id: string | null
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           attachment_name?: string | null
           attachment_path?: string | null
@@ -123,15 +126,20 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_path: string | null
           created_at: string
+          description: string
           display_name: string
           id: string
           last_seen: string
           phone: string
           public_key: string | null
         }
+        ComputedFields: never
         Insert: {
+          avatar_path?: string | null
           created_at?: string
+          description?: string
           display_name?: string
           id: string
           last_seen?: string
@@ -139,7 +147,9 @@ export type Database = {
           public_key?: string | null
         }
         Update: {
+          avatar_path?: string | null
           created_at?: string
+          description?: string
           display_name?: string
           id?: string
           last_seen?: string
@@ -147,6 +157,69 @@ export type Database = {
           public_key?: string | null
         }
         Relationships: []
+      }
+      publication_comments: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          publication_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          publication_id: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          publication_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "publication_comments_publication_id_fkey"
+            columns: ["publication_id"]
+            isOneToOne: false
+            referencedRelation: "social_publications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      publication_reactions: {
+        Row: {
+          created_at: string
+          publication_id: string
+          reaction: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          publication_id: string
+          reaction: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          publication_id?: string
+          reaction?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "publication_reactions_publication_id_fkey"
+            columns: ["publication_id"]
+            isOneToOne: false
+            referencedRelation: "social_publications"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       push_subscriptions: {
         Row: {
@@ -157,6 +230,7 @@ export type Database = {
           p256dh: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -186,8 +260,10 @@ export type Database = {
           kind: string
           media_path: string | null
           media_type: string | null
-          mentions: Json
+          mentions: NonNullable<Json>
+          video_duration_seconds: number | null
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           caption?: string
@@ -198,7 +274,8 @@ export type Database = {
           kind: string
           media_path?: string | null
           media_type?: string | null
-          mentions?: Json
+          mentions?: NonNullable<Json>
+          video_duration_seconds?: number | null
         }
         Update: {
           author_id?: string
@@ -210,7 +287,8 @@ export type Database = {
           kind?: string
           media_path?: string | null
           media_type?: string | null
-          mentions?: Json
+          mentions?: NonNullable<Json>
+          video_duration_seconds?: number | null
         }
         Relationships: [
           {
@@ -229,6 +307,7 @@ export type Database = {
           encryption_salt: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           encrypted_private_key: string
           encryption_iv: string

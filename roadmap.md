@@ -1,5 +1,9 @@
 # Connected
 
+- [ ] Add eight emoji reactions and comments to posts and statuses with contact-only access.
+- [ ] Limit new videos to 60 seconds for statuses and 105 seconds for posts.
+- [ ] Add private profile photos and a profile description, and verify the new flows.
+
 - [x] Rename the app and apply purple, black, and silver.
 - [x] Resolve remaining chat and account errors.
 - [x] Verify messaging and conversation persistence with real accounts.
