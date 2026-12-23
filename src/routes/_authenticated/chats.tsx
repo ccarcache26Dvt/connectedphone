@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { format, isToday, isYesterday, formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 import {
+  ArrowDown,
   ArrowLeft,
   Camera,
   Check,
@@ -38,17 +39,20 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ContactNicknameDialog } from "@/components/contact-nickname-dialog";
 import { ChatPhotoGallery } from "@/components/chat-photo-gallery";
 import { MessageReference } from "@/components/message-reference";
+import { MessageReactionControl } from "@/components/message-reaction-control";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { ConnectedNavigation } from "@/components/connected-navigation";
 import { useAttachmentUrl } from "@/hooks/use-attachment-url";
 import { fetchContactNicknames } from "@/lib/contact-nicknames";
-import { contactName, conversationPhotos, findReplyTarget, type DisplayMessage } from "@/lib/chat-features";
+import { contactName, conversationPhotos, findReplyTarget, newIncomingMessageIds, type DisplayMessage } from "@/lib/chat-features";
 import {
   fetchConversations,
+  fetchMessageReactions,
   fetchMessages,
   openConversationWith,
   type ConversationItem,
   type Message,
+  type MessageReaction,
   type Profile,
 } from "@/lib/chat-data";
 import { normalizePhone, formatPhone } from "@/lib/phone";
@@ -565,7 +569,13 @@ function ChatPanel({
   const [displayMessages, setDisplayMessages] = useState<DisplayMessage[]>([]);
   const [chatKey, setChatKey] = useState<CryptoKey | null>(null);
   const [encryptionError, setEncryptionError] = useState("");
+  const [awayFromBottom, setAwayFromBottom] = useState(false);
+  const [newMessageIds, setNewMessageIds] = useState<string[]>([]);
+  const [reactionBusy, setReactionBusy] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const awayFromBottomRef = useRef(false);
+  const knownMessageIdsRef = useRef<Set<string>>(new Set());
   const fileRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -604,6 +614,30 @@ function ChatPanel({
     queryKey: ["messages", convId],
     queryFn: () => fetchMessages(convId),
   });
+  const { data: messageReactions = [] } = useQuery({
+    queryKey: ["message-reactions", convId],
+    queryFn: () => fetchMessageReactions(convId),
+    refetchInterval: 10_000,
+  });
+
+  async function reactToMessage(messageId: string, reaction: string) {
+    if (reactionBusy) return;
+    setReactionBusy(true);
+    try {
+      const mine = messageReactions.find((row) => row.message_id === messageId && row.user_id === me);
+      const request = mine?.reaction === reaction
+        ? supabase.from("message_reactions").delete().eq("message_id", messageId).eq("user_id", me)
+        : supabase.from("message_reactions").upsert({ message_id: messageId, user_id: me, reaction }, { onConflict: "message_id,user_id" });
+      const { error } = await request;
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["message-reactions", convId] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo guardar la reacción.");
+    } finally {
+      setReactionBusy(false);
+    }
+  }
+
   const peerId = other?.id;
   const peerEncryptionProfile = useQuery({
     queryKey: ["encryption-profile", peerId],
@@ -725,23 +759,52 @@ function ChatPanel({
     };
   }, [convId, me]);
 
-  // Mark incoming as read
   useEffect(() => {
-    const unread = messages.filter((m) => m.sender_id !== me && !m.read_at);
+    if (awayFromBottomRef.current) {
+      const incoming = newIncomingMessageIds(messages, knownMessageIdsRef.current, me);
+      if (incoming.length) setNewMessageIds((current) => [...new Set([...current, ...incoming])]);
+    }
+    knownMessageIdsRef.current = new Set(messages.map((message) => message.id));
+  }, [messages, me]);
+
+  async function markIncomingRead() {
+    const unread = messages.filter((message) => message.sender_id !== me && !message.read_at);
     if (!unread.length) return;
-    supabase
-      .from("messages")
-      .update({ read_at: new Date().toISOString() })
-      .in(
-        "id",
-        unread.map((m) => m.id),
-      )
-      .then(() => qc.invalidateQueries({ queryKey: ["conversations", me] }));
+    const { error } = await supabase.from("messages").update({ read_at: new Date().toISOString() }).in("id", unread.map((message) => message.id));
+    if (!error) await qc.invalidateQueries({ queryKey: ["conversations", me] });
+  }
+
+  // Only mark incoming messages as read while the reader is at the newest messages.
+  useEffect(() => {
+    if (!awayFromBottomRef.current) void markIncomingRead();
   }, [messages, me, qc]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (!awayFromBottomRef.current) bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [displayMessages.length, typing]);
+
+  function updateScrollPosition() {
+    const element = scrollRef.current;
+    if (!element) return;
+    const away = element.scrollHeight - element.scrollTop - element.clientHeight > 120;
+    const wasAway = awayFromBottomRef.current;
+    awayFromBottomRef.current = away;
+    setAwayFromBottom(away);
+    if (!away && wasAway) {
+      setNewMessageIds([]);
+      void markIncomingRead();
+    }
+  }
+
+  function goToNewMessages() {
+    const target = newMessageIds.find((id) => messages.some((message) => message.id === id));
+    if (target) jumpToMessage(target);
+    else bottomRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    awayFromBottomRef.current = false;
+    setAwayFromBottom(false);
+    setNewMessageIds([]);
+    void markIncomingRead();
+  }
 
   useEffect(
     () => () => {
@@ -1044,6 +1107,8 @@ function ChatPanel({
       </header>
 
       <div
+        ref={scrollRef}
+        onScroll={updateScrollPosition}
         className={cn(
           "relative z-10 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-6 [overflow-wrap:anywhere] sm:px-4 lg:px-10",
           wallpaper.mode === "none" ? "chat-canvas" : "bg-transparent",
@@ -1075,6 +1140,8 @@ function ChatPanel({
                 replyTo={findReplyTarget(displayMessages, convId, m.reply_to_message_id)}
                 me={me} contactName={name} onReply={() => selectReply(m)}
                 replyDisabled={sending || recording} highlighted={highlightedId === m.id}
+                reactions={messageReactions.filter((reaction) => reaction.message_id === m.id)}
+                reactionDisabled={reactionBusy} onReact={(reaction) => void reactToMessage(m.id, reaction)}
                 onJump={jumpToMessage} onOpenPhoto={() => openGallery(m.id)} />
             ))}
           </div>
@@ -1092,6 +1159,10 @@ function ChatPanel({
         )}
         <div ref={bottomRef} />
       </div>
+      {awayFromBottom && <Button type="button" size="icon" className="absolute bottom-24 right-4 z-20 h-12 w-12 rounded-full shadow-lg" onClick={goToNewMessages} aria-label={newMessageIds.length ? `Ir a ${newMessageIds.length} mensajes nuevos` : "Ir al último mensaje"} title={newMessageIds.length ? "Ir a mensajes nuevos" : "Ir al último mensaje"}>
+        <ArrowDown className="h-5 w-5" />
+        {newMessageIds.length > 0 && <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground ring-2 ring-background">{newMessageIds.length}</span>}
+      </Button>}
 
       {replyTarget && (
         <div className="relative z-10 grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t bg-panel px-3 py-2">
@@ -1231,6 +1302,9 @@ function Bubble({
   onReply,
   replyDisabled,
   highlighted,
+  reactions,
+  reactionDisabled,
+  onReact,
   onJump,
   onOpenPhoto,
 }: {
@@ -1243,6 +1317,9 @@ function Bubble({
   onReply: () => void;
   replyDisabled: boolean;
   highlighted: boolean;
+  reactions: MessageReaction[];
+  reactionDisabled: boolean;
+  onReact: (reaction: string) => void;
   onJump: (id: string) => void;
   onOpenPhoto: () => void;
 }) {
@@ -1286,7 +1363,7 @@ function Bubble({
         )}
         {m.body && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.body}</p>}
         <div className="mt-0.5 flex items-center justify-between gap-3 text-[10px]">
-          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0 opacity-70 hover:opacity-100" onClick={onReply} disabled={replyDisabled} aria-label="Responder mensaje" title="Responder mensaje"><Reply className="h-3.5 w-3.5" /></Button>
+          <div className="flex min-w-0 flex-wrap items-center"><Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0 opacity-70 hover:opacity-100" onClick={onReply} disabled={replyDisabled} aria-label="Responder mensaje" title="Responder mensaje"><Reply className="h-3.5 w-3.5" /></Button><MessageReactionControl me={me} reactions={reactions} disabled={reactionDisabled} onReact={onReact} /></div>
           <span className="flex shrink-0 items-center gap-1 opacity-70">
           {format(new Date(m.created_at), "HH:mm")}
           {mine &&

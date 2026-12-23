@@ -23,6 +23,10 @@ export function findReplyTarget(messages: DisplayMessage[], conversationId: stri
   return messages.find((message) => message.id === targetId && message.conversation_id === conversationId) ?? null;
 }
 
+export function newIncomingMessageIds(messages: DisplayMessage[], knownIds: Set<string>, me: string): string[] {
+  return messages.filter((message) => message.sender_id !== me && !message.read_at && !knownIds.has(message.id)).map((message) => message.id);
+}
+
 export function messageExcerpt(message: DisplayMessage): string {
   if (message.decryptError) return "Mensaje no disponible";
   if (message.body) return message.body;

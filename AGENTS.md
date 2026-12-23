@@ -25,3 +25,4 @@
 - Keep publication reactions unique per user and comments owner-managed, with access inherited through the publication's RLS and expiration, so interactions never reveal hidden content.
 - Read video metadata before uploading and persist its duration with database validation, so both social surfaces enforce their own duration limit.
 - Keep profile photos in private storage and descriptions on profiles, using the existing contact-scoped profile access so personal details are not made public.
+- Store one reaction per user and message or publication; inherit visibility from the parent row and let users change only their own reaction.

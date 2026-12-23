@@ -4,6 +4,7 @@ import type { Database } from "@/integrations/supabase/types";
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type Message = Database["public"]["Tables"]["messages"]["Row"];
 export type Conversation = Database["public"]["Tables"]["conversations"]["Row"];
+export type MessageReaction = Database["public"]["Tables"]["message_reactions"]["Row"];
 
 export type ConversationItem = {
   conv: Conversation;
@@ -69,6 +70,27 @@ export async function fetchMessages(convId: string): Promise<Message[]> {
   return [...messages.values()].sort((a, b) =>
     a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
   );
+}
+
+export async function fetchMessageReactions(convId: string): Promise<MessageReaction[]> {
+  const pageSize = 500;
+  const reactions = new Map<string, MessageReaction>();
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("message_reactions")
+      .select("message_id,user_id,reaction,created_at,messages!inner(conversation_id)")
+      .eq("messages.conversation_id", convId)
+      .order("message_id")
+      .order("user_id")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    for (const row of data) {
+      const reaction = { message_id: row.message_id, user_id: row.user_id, reaction: row.reaction, created_at: row.created_at };
+      reactions.set(`${row.message_id}:${row.user_id}`, reaction);
+    }
+    if (data.length < pageSize) break;
+  }
+  return [...reactions.values()];
 }
 
 export async function openConversationWith(me: string, phone: string): Promise<string> {

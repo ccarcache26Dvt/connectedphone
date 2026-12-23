@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, MessageCircle, Send, Trash2 } from "lucide-react";
+import { Loader2, MessageCircle, Send, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { REACTIONS, mentionName } from "@/lib/social-features";
@@ -11,6 +12,7 @@ import type { Profile } from "@/lib/chat-data";
 export function PublicationInteractions({ id, me, profiles }: { id: string; me: string; profiles: Profile[] }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [reactorsOpen, setReactorsOpen] = useState(false);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [limit, setLimit] = useState(20);
@@ -42,6 +44,12 @@ export function PublicationInteractions({ id, me, profiles }: { id: string; me: 
       const count = reactions.data?.filter((row) => row.reaction === reaction.id).length ?? 0;
       return <Button key={reaction.id} variant={mine === reaction.id ? "secondary" : "ghost"} className="h-10 min-w-10 gap-1 px-2" aria-label={reaction.label} aria-pressed={mine === reaction.id} title={reaction.label} disabled={busy || reactions.isPending || Boolean(reactions.error)} onClick={() => { void mutate(() => mine === reaction.id ? supabase.from("publication_reactions").delete().eq("publication_id", id).eq("user_id", me) : supabase.from("publication_reactions").upsert({ publication_id: id, user_id: me, reaction: reaction.id }, { onConflict: "publication_id,user_id" })); }}><span className="text-xl">{reaction.emoji}</span>{count > 0 && <span className="text-xs">{count}</span>}</Button>;
     })}</div>
+    <Button variant="ghost" size="sm" disabled={!reactions.data?.length} onClick={() => setReactorsOpen(true)}><Users />Ver quién reaccionó {reactions.data?.length ? `(${reactions.data.length})` : ""}</Button>
+    <Dialog open={reactorsOpen} onOpenChange={setReactorsOpen}><DialogContent className="max-h-[80dvh] w-[calc(100%-1rem)] max-w-sm overflow-y-auto bg-panel"><DialogHeader><DialogTitle>Quién reaccionó</DialogTitle><DialogDescription>Reacciones de esta publicación.</DialogDescription></DialogHeader><div className="space-y-1">{reactions.data?.map((row) => {
+      const reaction = REACTIONS.find((item) => item.id === row.reaction);
+      const profile = profiles.find((item) => item.id === row.user_id);
+      return <div key={row.user_id} className="flex min-w-0 items-center gap-3 rounded-md px-2 py-2"><span className="text-2xl">{reaction?.emoji ?? "❓"}</span><div className="min-w-0"><div className="truncate text-sm font-semibold">{row.user_id === me ? "Tú" : mentionName(profile?.display_name ?? "Usuario")}</div><div className="text-xs text-muted-foreground">{reaction?.label ?? "Reacción"}</div></div></div>;
+    })}</div></DialogContent></Dialog>
     {(reactions.error || comments.error) && <div className="text-sm text-destructive">No se pudieron cargar las interacciones.<Button variant="link" onClick={() => { void refresh(); }}>Reintentar</Button></div>}
     <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}><MessageCircle />Comentarios {comments.data?.count ?? 0}</Button>
     {open && <div className="min-w-0 space-y-3">

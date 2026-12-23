@@ -1,8 +1,10 @@
 # Connected
 
-- [ ] Add eight emoji reactions and comments to posts and statuses with contact-only access.
-- [ ] Limit new videos to 60 seconds for statuses and 105 seconds for posts.
-- [ ] Add private profile photos and a profile description, and verify the new flows.
+- [ ] Finish live verification of publication reactions, comments, video limits, profile photo and description.
+- [ ] Show the name and reaction of each person who reacted to a publication or status.
+- [ ] Add private per-user emoji reactions to conversation messages.
+- [ ] Add a circular new-messages button with unread count and navigation to the first new message.
+- [ ] Verify the new interactions, persistence, access rules and narrow-screen chat layout.
 
 - [x] Rename the app and apply purple, black, and silver.
 - [x] Resolve remaining chat and account errors.

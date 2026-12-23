@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactName, conversationPhotos, findReplyTarget, type DisplayMessage } from "./chat-features";
+import { contactName, conversationPhotos, findReplyTarget, newIncomingMessageIds, type DisplayMessage } from "./chat-features";
 import type { Profile } from "./chat-data";
 
 const profile: Profile = { id: "contact", phone: "50588881234", display_name: "Ana", public_key: null, last_seen: "2026-11-20T14:00:00Z", created_at: "2026-11-20T14:00:00Z", avatar_path: null, description: "" };
@@ -25,6 +25,15 @@ describe("selected-message replies", () => {
   });
   it("does not quote an original message from a different conversation", () => {
     expect(findReplyTarget([base], "chat-two", "original")).toBeNull();
+  });
+});
+
+describe("new incoming messages", () => {
+  it("returns only unread incoming messages not seen before", () => {
+    const incoming = { ...base, id: "new-incoming" };
+    const own = { ...base, id: "new-own", sender_id: "me" };
+    const read = { ...base, id: "already-read", read_at: "2026-11-20T14:01:00Z" };
+    expect(newIncomingMessageIds([base, incoming, own, read], new Set([base.id]), "me")).toEqual(["new-incoming"]);
   });
 });
 
