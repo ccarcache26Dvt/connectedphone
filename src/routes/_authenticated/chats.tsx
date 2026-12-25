@@ -82,6 +82,10 @@ import {
   showPwaSystemNotification,
 } from "@/lib/pwa-notifications";
 
+// Effects depend on these arrays: keep their identity stable while queries load.
+const EMPTY_MESSAGES: Message[] = [];
+const EMPTY_MESSAGE_REACTIONS: MessageReaction[] = [];
+
 export const Route = createFileRoute("/_authenticated/chats")({
   validateSearch: z.object({ c: z.string().optional() }),
   head: () => ({
@@ -610,11 +614,11 @@ function ChatPanel({
     setGalleryOpen(true);
   }
 
-  const { data: messages = [] } = useQuery({
+  const { data: messages = EMPTY_MESSAGES } = useQuery({
     queryKey: ["messages", convId],
     queryFn: () => fetchMessages(convId),
   });
-  const { data: messageReactions = [] } = useQuery({
+  const { data: messageReactions = EMPTY_MESSAGE_REACTIONS } = useQuery({
     queryKey: ["message-reactions", convId],
     queryFn: () => fetchMessageReactions(convId),
     refetchInterval: 10_000,

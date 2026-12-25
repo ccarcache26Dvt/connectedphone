@@ -1,10 +1,11 @@
 # Connected
 
-- [ ] Finish live verification of publication reactions, comments, video limits, profile photo and description.
-- [ ] Show the name and reaction of each person who reacted to a publication or status.
-- [ ] Add private per-user emoji reactions to conversation messages.
-- [ ] Add a circular new-messages button with unread count and navigation to the first new message.
-- [ ] Verify the new interactions, persistence, access rules and narrow-screen chat layout.
+- [x] Finish live verification of publication reactions, comments, video limits, profile photo and description.
+- [x] Show the name and reaction of each person who reacted to a publication or status.
+- [x] Add private per-user emoji reactions to conversation messages.
+- [x] Add a circular new-messages button with unread count and navigation to the first new message.
+- [x] Verify the new interactions, persistence, access rules and narrow-screen chat layout.
+- [x] Fix repeated updates while message history loads and verify the first-new-message jump with two test accounts; all 53 tests pass.
 
 - [x] Rename the app and apply purple, black, and silver.
 - [x] Resolve remaining chat and account errors.
